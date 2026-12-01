@@ -25,7 +25,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  *     categoryOperator: 'AND'|'OR',
  *     websiteCategories: string[],
  *     websiteCategoryOperator: 'AND'|'OR',
- *     tags: string[],
+ *     tags: int[],
  *     tagOperator: 'AND'|'OR',
  *     websiteTags: string[],
  *     websiteTagOperator: 'AND'|'OR',
@@ -209,7 +209,8 @@ class ArchiveSmartContentProvider implements SmartContentProviderInterface
             'categoryOperator' => $filters['categoryOperator'] ?? 'OR',
             'websiteCategories' => $filters['websiteCategories'] ?? [],
             'websiteCategoryOperator' => $filters['websiteCategoryOperator'] ?? 'OR',
-            'tagNames' => $filters['tags'] ?? [],
+            // the smart content stores tag ids, so they must be matched by id, not by name
+            'tagIds' => $filters['tags'] ?? [],
             'tagOperator' => $filters['tagOperator'] ?? 'OR',
             'websiteTags' => $filters['websiteTags'] ?? [],
             'websiteTagOperator' => $filters['websiteTagOperator'] ?? 'OR',
