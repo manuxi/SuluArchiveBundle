@@ -15,7 +15,6 @@ use Manuxi\SuluArchiveBundle\Entity\ArchiveDimensionContent;
 use Sulu\Component\Webspace\Manager\WebspaceManagerInterface;
 use Sulu\Content\Application\ContentAggregator\ContentAggregatorInterface;
 use Sulu\Content\Domain\Model\DimensionContentInterface;
-use Sulu\Content\Domain\Model\WorkflowInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 class ArchiveSearchListener implements EventSubscriberInterface
@@ -117,7 +116,7 @@ class ArchiveSearchListener implements EventSubscriberInterface
 
             // Remove from website index
             $documentId = $this->getDocumentId($archive, $locale);
-            $this->engine->deleteDocument('website', $documentId);
+            $this->engine->deleteDocument(ArchiveSearchDocument::INDEX_WEBSITE, $documentId);
         }
     }
 
@@ -146,74 +145,36 @@ class ArchiveSearchListener implements EventSubscriberInterface
     {
         // Remove from all locale variants in both indexes
         foreach ($this->getLocales() as $locale) {
-            $documentId = 'archive-' . $domainEvent->getResourceId() . '-' . $locale;
-            $this->engine->deleteDocument('admin', $documentId);
-            $this->engine->deleteDocument('website', $documentId);
+            $documentId = ArchiveSearchDocument::getId($domainEvent->getResourceId(), $locale);
+            $this->engine->deleteDocument(ArchiveSearchDocument::INDEX_ADMIN, $documentId);
+            $this->engine->deleteDocument(ArchiveSearchDocument::INDEX_WEBSITE, $documentId);
         }
     }
 
     private function indexForAdmin(Archive $archive, ArchiveDimensionContent $dimensionContent, string $locale): void
     {
-        $content = array_filter([
-            $dimensionContent->getSubtitle(),
-            $dimensionContent->getSummary(),
-            $dimensionContent->getText(),
-            $dimensionContent->getFooter(),
-        ]);
-
-        $this->engine->saveDocument('admin', [
-            'id' => $this->getDocumentId($archive, $locale),
-            'resourceKey' => Archive::RESOURCE_KEY,
-            'resourceId' => (string) $archive->getId(),
-            'locale' => $locale,
-            'securityContext' => Archive::SECURITY_CONTEXT,
-            'title' => $dimensionContent->getTitle() ?? '',
-            'content' => array_values($content),
-            'mediaId' => $dimensionContent->getImage()?->getId(),
-            'changedAt' => $dimensionContent->getChanged()?->format('c'),
-            'createdAt' => $dimensionContent->getCreated()?->format('c'),
-            'published' => $this->isPublished($dimensionContent) ? '1' : '0',
-            'workflowPlace' => $dimensionContent->getWorkflowPlace(),
-        ]);
+        $this->engine->saveDocument(
+            ArchiveSearchDocument::INDEX_ADMIN,
+            ArchiveSearchDocument::createAdminDocument($archive, $dimensionContent, $locale)
+        );
     }
 
     private function indexForWebsite(Archive $archive, ArchiveDimensionContent $dimensionContent, string $locale): void
     {
-        $content = array_filter([
-            $dimensionContent->getSubtitle(),
-            $dimensionContent->getSummary(),
-            $dimensionContent->getText(),
-            $dimensionContent->getFooter(),
-        ]);
-
-        $this->engine->saveDocument('website', [
-            'id' => $this->getDocumentId($archive, $locale),
-            'resourceKey' => Archive::RESOURCE_KEY,
-            'resourceId' => (string) $archive->getId(),
-            'locale' => $locale,
-            'webspaces' => [],
-            'title' => $dimensionContent->getTitle() ?? '',
-            'url' => $dimensionContent->getRoute()?->getSlug() ?? '',
-            'content' => $content,
-            'mediaId' => $dimensionContent->getImage()?->getId(),
-        ]);
-    }
-
-    /**
-     * The live dimension only exists for published content. Its workflowPlace is NULL when written by Sulu 3,
-     * so only the draft dimension can be judged by it.
-     */
-    private function isPublished(ArchiveDimensionContent $dimensionContent): bool
-    {
-        return DimensionContentInterface::STAGE_LIVE === $dimensionContent->getStage()
-            || WorkflowInterface::WORKFLOW_PLACE_PUBLISHED === $dimensionContent->getWorkflowPlace();
+        $this->engine->saveDocument(
+            ArchiveSearchDocument::INDEX_WEBSITE,
+            ArchiveSearchDocument::createWebsiteDocument($archive, $dimensionContent, $locale)
+        );
     }
 
     private function getDocumentId(Archive $archive, string $locale): string
     {
-        return 'archive-' . $archive->getId() . '-' . $locale;
+        return ArchiveSearchDocument::getId($archive->getId(), $locale);
     }
 
+    /**
+     * @return string[]
+     */
     private function getLocales(): array
     {
         $locales = [];

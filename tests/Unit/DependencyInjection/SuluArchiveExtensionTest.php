@@ -45,6 +45,22 @@ class SuluArchiveExtensionTest extends TestCase
         $this->assertTrue($container->hasDefinition('sulu_archive.preview_object_provider'));
     }
 
+    public function testBothSearchProvidersAreRegisteredForReindexing(): void
+    {
+        $container = new ContainerBuilder();
+        $container->setParameter('kernel.bundles', []);
+        $container->setParameter('kernel.debug', false);
+
+        (new SuluArchiveExtension())->load([[]], $container);
+
+        foreach (['sulu_archive.search.admin_provider', 'sulu_archive.search.website_provider'] as $serviceId) {
+            $this->assertTrue(
+                $container->getDefinition($serviceId)->hasTag('cmsig_seal.reindex_provider'),
+                $serviceId . ' is not tagged as reindex provider'
+            );
+        }
+    }
+
     public function testRouteSchemaOptionIsStillAcceptedButDeprecated(): void
     {
         $deprecations = [];
