@@ -7,6 +7,7 @@ namespace Manuxi\SuluArchiveBundle\Tests\Unit\Search;
 use CmsIg\Seal\EngineInterface;
 use Manuxi\SuluArchiveBundle\Domain\Event\Archive\ModifiedEvent;
 use Manuxi\SuluArchiveBundle\Domain\Event\Archive\PublishedEvent;
+use Manuxi\SuluArchiveBundle\Domain\Event\Archive\UnpublishedEvent;
 use Manuxi\SuluArchiveBundle\Entity\Archive;
 use Manuxi\SuluArchiveBundle\Entity\ArchiveDimensionContent;
 use Manuxi\SuluArchiveBundle\Search\ArchiveSearchListener;
@@ -62,6 +63,37 @@ class ArchiveSearchListenerTest extends TestCase
         );
         $listener->onCreatedOrModified(new ModifiedEvent($archive));
         $this->assertSame('1', $this->saved['admin']['published']);
+    }
+
+    public function testUnpublishingOneLocaleKeepsTheOtherLocalesInTheWebsiteIndex(): void
+    {
+        // "de" was unpublished: the unlocalized live row only lists "en" as available.
+        $archive = new Archive('uuid-1');
+        $unlocalizedLive = new ArchiveDimensionContent($archive);
+        $unlocalizedLive->setStage(DimensionContentInterface::STAGE_LIVE);
+        $unlocalizedLive->addAvailableLocale('en');
+        $archive->addDimensionContent($unlocalizedLive);
+
+        $deleted = [];
+        $engine = $this->createStub(EngineInterface::class);
+        $engine->method('deleteDocument')->willReturnCallback(
+            static function (string $index, string $id) use (&$deleted): void {
+                $deleted[] = $index . ' ' . $id;
+            }
+        );
+
+        $webspace = new Webspace();
+        $webspace->setLocalizations([new Localization('de'), new Localization('en')]);
+        $webspaceManager = $this->createStub(WebspaceManagerInterface::class);
+        $webspaceManager->method('getWebspaceCollection')->willReturn(new WebspaceCollection(['example' => $webspace]));
+
+        $aggregator = $this->createStub(ContentAggregatorInterface::class);
+        $aggregator->method('aggregate')->willReturn($this->createDimensionContent($archive, DimensionContentInterface::STAGE_DRAFT, 'draft'));
+
+        $listener = new ArchiveSearchListener($engine, $webspaceManager, $aggregator);
+        $listener->onUnpublished(new UnpublishedEvent($archive));
+
+        $this->assertSame(['website archive-uuid-1-de'], $deleted);
     }
 
     private function createArchive(): Archive

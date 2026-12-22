@@ -31,11 +31,6 @@ class SuluArchiveExtension extends Extension implements PrependExtensionInterfac
         $container->setParameter('sulu_archive.types', $config['types'] ?? []);
         $container->setParameter('sulu_archive.default_type', $config['default_type'] ?? 'default');
 
-        $container->setParameter(
-            'sulu_archive.routing.route_schema',
-            $config['routing']['route_schema']
-        );
-
         $loader = new YamlFileLoader($container, new FileLocator(__DIR__ . '/../Resources/config'));
         $loader->load('services.yaml');
         $loader->load('controller.yaml');
@@ -266,8 +261,8 @@ class SuluArchiveExtension extends Extension implements PrependExtensionInterfac
             );
         }
 
-        $container->loadFromExtension('framework', [
-            'default_locale' => 'en',
+        // prepend, so the project's framework configuration (e.g. default_locale) wins
+        $container->prependExtensionConfig('framework', [
             'translator' => ['paths' => [__DIR__ . '/../Resources/translations/']],
         ]);
     }

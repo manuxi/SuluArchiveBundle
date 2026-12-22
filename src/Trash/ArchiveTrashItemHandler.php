@@ -141,7 +141,8 @@ class ArchiveTrashItemHandler implements StoreTrashItemHandlerInterface, Restore
 
         $archive = $this->archiveRepository->findByUuid($archiveUuid);
         if (!$archive) {
-            $archive = new Archive();
+            // keep the uuid, so links, selections and references work again
+            $archive = new Archive($archiveUuid);
             $this->archiveRepository->add($archive);
         }
 

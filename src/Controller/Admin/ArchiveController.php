@@ -26,6 +26,10 @@ use Sulu\Component\Rest\ListBuilder\Doctrine\FieldDescriptor\DoctrineFieldDescri
 use Sulu\Component\Rest\ListBuilder\Metadata\FieldDescriptorFactoryInterface;
 use Sulu\Component\Rest\ListBuilder\PaginatedRepresentation;
 use Sulu\Component\Rest\RestHelperInterface;
+use Sulu\Component\Security\Authorization\PermissionTypes;
+use Sulu\Component\Security\Authorization\SecurityCheckerInterface;
+use Sulu\Component\Security\Authorization\SecurityCondition;
+use Sulu\Component\Security\SecuredControllerInterface;
 use Sulu\Content\Application\ContentManager\ContentManagerInterface;
 use Sulu\Content\Application\ContentWorkflow\ContentWorkflowInterface;
 use Sulu\Content\Domain\Model\DimensionContentInterface;
@@ -37,8 +41,18 @@ use Symfony\Component\Routing\Annotation\Route;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 
 #[Route('/admin/api')]
-class ArchiveController extends AbstractRestController
+class ArchiveController extends AbstractRestController implements SecuredControllerInterface
 {
+    /**
+     * Workflow actions that need the LIVE permission on top of the permission
+     * derived from the HTTP method (same as the Sulu core content controllers).
+     */
+    private const LIVE_ACTIONS = [
+        WorkflowInterface::WORKFLOW_TRANSITION_PUBLISH,
+        WorkflowInterface::WORKFLOW_TRANSITION_UNPUBLISH,
+        WorkflowInterface::WORKFLOW_TRANSITION_REMOVE_DRAFT,
+    ];
+
     public function __construct(
         ViewHandlerInterface $viewHandler,
         TokenStorageInterface $tokenStorage,
@@ -51,6 +65,7 @@ class ArchiveController extends AbstractRestController
         private DomainEventCollectorInterface $domainEventCollector,
         private TrashManagerInterface $trashManager,
         private ContentWorkflowInterface $contentWorkflow,
+        private SecurityCheckerInterface $securityChecker,
     ) {
         parent::__construct($viewHandler, $tokenStorage);
     }
@@ -115,6 +130,8 @@ class ArchiveController extends AbstractRestController
     )]
     public function postAction(Request $request): Response
     {
+        $this->checkLivePermission($request);
+
         $archive = new Archive();
 
         $data = $this->getData($request);
@@ -135,8 +152,9 @@ class ArchiveController extends AbstractRestController
                 WorkflowInterface::WORKFLOW_TRANSITION_PUBLISH
             );
             $dimensionContent = $this->contentManager->resolve($archive, $dimensionAttributes);
-            $this->entityManager->flush();
+            // collect before flushing: the collector dispatches the events on flush
             $this->domainEventCollector->collect(new PublishedEvent($archive, $data));
+            $this->entityManager->flush();
         }
 
         return $this->handleView($this->view($this->normalize($archive, $dimensionContent), 201));
@@ -151,6 +169,8 @@ class ArchiveController extends AbstractRestController
     )]
     public function putAction(Request $request, string $id): Response
     {
+        $this->checkLivePermission($request);
+
         /** @var ArchiveRepository $archiveRepository */
         $archiveRepository = $this->entityManager->getRepository(Archive::class);
         /** @var Archive|null $archive */
@@ -241,6 +261,7 @@ class ArchiveController extends AbstractRestController
     public function postTriggerAction(Request $request, string $id): Response
     {
         $action = $request->query->get('action');
+        $this->checkLivePermission($request);
 
         /** @var ArchiveRepository $archiveRepository */
         $archiveRepository = $this->entityManager->getRepository(Archive::class);
@@ -377,10 +398,37 @@ class ArchiveController extends AbstractRestController
         return $this->handleView($this->view($listRepresentation));
     }
 
+    public function getSecurityContext(): string
+    {
+        return Archive::SECURITY_CONTEXT;
+    }
+
+    public function getLocale(Request $request): ?string
+    {
+        return $request->query->get('locale', $request->getLocale());
+    }
+
+    /**
+     * The Sulu security listener derives only VIEW/ADD/EDIT/DELETE from the
+     * HTTP method, so publishing, unpublishing and removing the draft check
+     * LIVE here (like the Sulu core does for pages and articles).
+     */
+    private function checkLivePermission(Request $request): void
+    {
+        if (!\in_array($request->query->get('action'), self::LIVE_ACTIONS, true)) {
+            return;
+        }
+
+        $this->securityChecker->checkPermission(
+            new SecurityCondition(Archive::SECURITY_CONTEXT, $this->getLocale($request)),
+            PermissionTypes::LIVE
+        );
+    }
+
     protected function getDimensionAttributes(Request $request): array
     {
         return [
-            'locale' => $request->query->get('locale', $request->getLocale()),
+            'locale' => $this->getLocale($request),
             'stage' => DimensionContentInterface::STAGE_DRAFT,
         ];
     }

@@ -90,6 +90,8 @@ class ArchiveSearchListener implements EventSubscriberInterface
     public function onUnpublished(UnpublishedEvent $domainEvent): void
     {
         $archive = $domainEvent->getArchive();
+        // Only one locale is unpublished; the others stay in the website index.
+        $publishedLocales = $this->getPublishedLocales($archive);
 
         foreach ($this->getLocales() as $locale) {
             /** @var ArchiveDimensionContent $dimensionContent */
@@ -109,10 +111,35 @@ class ArchiveSearchListener implements EventSubscriberInterface
             // Update admin index
             $this->indexForAdmin($archive, $dimensionContent, $locale);
 
+            if (\in_array($locale, $publishedLocales, true)) {
+                continue;
+            }
+
             // Remove from website index
             $documentId = $this->getDocumentId($archive, $locale);
             $this->engine->deleteDocument('website', $documentId);
         }
+    }
+
+    /**
+     * Locales that still have live content. The unpublish transition removes the
+     * locale from the available locales of the unlocalized live row.
+     *
+     * @return string[]
+     */
+    private function getPublishedLocales(Archive $archive): array
+    {
+        foreach ($archive->getDimensionContents() as $dimensionContent) {
+            if (
+                null === $dimensionContent->getLocale()
+                && DimensionContentInterface::STAGE_LIVE === $dimensionContent->getStage()
+                && DimensionContentInterface::CURRENT_VERSION === $dimensionContent->getVersion()
+            ) {
+                return $dimensionContent->getAvailableLocales() ?? [];
+            }
+        }
+
+        return [];
     }
 
     public function onRemoved(RemovedEvent $domainEvent): void

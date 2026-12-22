@@ -92,6 +92,11 @@ php bin/console doctrine:schema:update --force
 3. Aktiviere Berechtigungen für "Archive"
 4. Lade die Seite neu
 
+Die Admin-API prüft diese Rechte (ab 1.5.7): Ohne „Anzeigen“ bekommt eine Rolle 403, auch in der
+Archiv-Auswahl von Seiten. „Hinzufügen“, „Bearbeiten“ und „Löschen“ wirken wie im Sulu-Kern.
+Veröffentlichen, Zurückziehen und das Verwerfen des Entwurfs brauchen „Live“. Prüfe Deine Rollen vor
+dem Update, siehe [UPGRADE.md](UPGRADE.md).
+
 ## 🎣 Verwendung
 
 ### Ersten Archiv-Eintrag erstellen
@@ -102,6 +107,12 @@ php bin/console doctrine:schema:update --force
 4. Fülle die Details aus (Titel, Text, Bilder, Dokumente)
 5. Konfiguriere Autoren-Einstellungen (optional)
 6. Veröffentliche deinen Archiv-Eintrag
+
+Auf der Website erscheinen nur veröffentlichte Archive. Ein nie veröffentlichtes Archiv antwortet unter
+seiner URL mit 404 (wie Seiten und Artikel), die Vorschau im Admin zeigt den Entwurf.
+
+Im Reiter **Einstellungen** schaltet „Anzeige auf der Website“ Veröffentlichungsdatum und Autor in der
+Standardvorlage ein oder aus.
 
 ## 🧶 Konfiguration
 

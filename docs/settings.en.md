@@ -18,14 +18,18 @@ sulu_archive:
         # ... more types
 ```
 
+The URL of an archive comes from the `url` property of the archive template (form XML). The former
+option `sulu_archive.routing.route_schema` never had an effect; it is deprecated since 1.5.7 and can be
+removed from your configuration.
+
 ## Archive Entry Options
 
 Each archive entry supports the following options:
 
 ### Basic Settings
 - **Type** - Select from configured archive types
-- **Show Author** - Display author name on frontend
-- **Show Date** - Display publication date on frontend
+- **Show Author** - Display author name on frontend (tab "Settings", section "Display on the website")
+- **Show Date** - Display publication date on frontend (tab "Settings", section "Display on the website")
 
 ### Content Fields
 - **Title** - Main title (required)

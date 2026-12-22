@@ -11,8 +11,8 @@ use Sulu\Bundle\MarkupBundle\Markup\Link\LinkConfigurationBuilder;
 use Sulu\Bundle\MarkupBundle\Markup\Link\LinkItem;
 use Sulu\Bundle\MarkupBundle\Markup\Link\LinkProviderInterface;
 use Sulu\Content\Application\ContentAggregator\ContentAggregatorInterface;
+use Sulu\Content\Domain\Exception\ContentNotFoundException;
 use Sulu\Content\Domain\Model\DimensionContentInterface;
-use Sulu\Content\Domain\Model\WorkflowInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 class LinkProvider implements LinkProviderInterface
@@ -51,12 +51,25 @@ class LinkProvider implements LinkProviderInterface
         $result = $this->archiveRepository->findByUuids($hrefs, $locale, $stage);
 
         foreach ($result as $archive) {
-            /** @var ArchiveDimensionContent $dimensionContent */
-            $dimensionContent = $this->contentAggregator->aggregate($archive, $dimensionAttributes);
+            try {
+                /** @var ArchiveDimensionContent $dimensionContent */
+                $dimensionContent = $this->contentAggregator->aggregate($archive, $dimensionAttributes);
+            } catch (ContentNotFoundException) {
+                // never published (live): no link, like Sulu's providers
+                continue;
+            }
+
+            if (null === $dimensionContent->getLocale()) {
+                // no content in this locale, e.g. unpublished again
+                continue;
+            }
 
             $title = $dimensionContent->getTitle() ?? '';
             $url = $dimensionContent->getRoute()?->getSlug() ?? '';
-            $isPublished = $dimensionContent->getWorkflowPlace() === WorkflowInterface::WORKFLOW_PLACE_PUBLISHED;
+            // Sulu 3 leaves workflowPlace empty on live rows; the draft row keeps
+            // workflowPublished while a live version exists (reset on unpublish).
+            $isPublished = DimensionContentInterface::STAGE_LIVE === $stage
+                || null !== $dimensionContent->getWorkflowPublished();
 
             yield new LinkItem((string) $archive->getId(), $title, $url, $isPublished);
         }

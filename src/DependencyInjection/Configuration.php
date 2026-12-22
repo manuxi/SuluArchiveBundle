@@ -20,11 +20,13 @@ class Configuration implements ConfigurationInterface
 
         $root
             ->children()
+            // The route schema comes from the "url" property of the archive template.
+            // This option never had an effect; it is only accepted so existing
+            // configurations keep working, and will be removed in the next major version.
             ->arrayNode('routing')
-            ->addDefaultsIfNotSet()
+            ->setDeprecated('manuxi/sulu-archive-bundle', '1.5.7', 'The "%path%" option has no effect and will be removed, set the route schema on the "url" property of the archive template instead.')
             ->children()
             ->scalarNode('route_schema')
-            ->defaultValue('/{parent}/{object.getTitle()}')
             ->end()
             ->end()
             ->end()

@@ -104,6 +104,7 @@ sulu_archive:
         optional: "Optionale Felder"
         change_author: "Autoreninformationen bearbeiten"
         created_changed: "Erstellungs- und Änderungsinformationen"
+        display: "Anzeige auf der Website"
 
     # Formular-Labels
     form:
@@ -124,6 +125,7 @@ sulu_archive:
     archive_selection_label: "{count} {count, plural, =1 {Archiv} other {Archive}} ausgewählt"
     select_archive: "Archiv auswählen"
     select_archivelist: "Archiv auswählen"
+    select_archives: "Archive auswählen"
     no_archive_selected: "Kein Archiv ausgewählt"
     empty_archivelist: "Kein Archivelement ausgewählt"
     publish_archive: "Archiv veröffentlichen"

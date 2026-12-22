@@ -14,6 +14,7 @@ use Sulu\Route\Domain\Repository\RouteRepositoryInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotAcceptableHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Twig\Environment;
 
 class ArchiveController
@@ -46,7 +47,7 @@ class ArchiveController
         }
 
         if (!$content) {
-            throw new NotAcceptableHttpException(sprintf('No content found for locale "%s".', $locale));
+            throw new NotFoundHttpException(\sprintf('No content found for locale "%s".', $locale));
         }
 
         $parameters = $this->templateAttributeResolver->resolve([
@@ -80,20 +81,16 @@ class ArchiveController
     private function findDimensionContentInCollection(Archive $archive, string $locale, string $stage): ?ArchiveDimensionContent
     {
         foreach ($archive->getDimensionContents() as $dimensionContent) {
-            if ($dimensionContent->getLocale() === $locale && $dimensionContent->getStage() === $stage) {
+            if (
+                $dimensionContent->getLocale() === $locale
+                && $dimensionContent->getStage() === $stage
+                && DimensionContentInterface::CURRENT_VERSION === $dimensionContent->getVersion()
+            ) {
                 return $dimensionContent;
             }
         }
 
-        // Try draft stage if live not found
-        if ($stage === DimensionContentInterface::STAGE_LIVE) {
-            foreach ($archive->getDimensionContents() as $dimensionContent) {
-                if ($dimensionContent->getLocale() === $locale && $dimensionContent->getStage() === DimensionContentInterface::STAGE_DRAFT) {
-                    return $dimensionContent;
-                }
-            }
-        }
-
+        // No fallback to the draft: unpublished content is never delivered.
         return null;
     }
 
