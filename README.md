@@ -92,6 +92,10 @@ php bin/console doctrine:schema:update --force
 3. Enable permissions for "Archives"
 4. Reload the page
 
+The admin API checks these permissions (since 1.5.7): without "View" a role gets 403, also in the archive
+selection of pages. "Add", "Edit" and "Delete" work like in the Sulu core. Publishing, unpublishing and
+removing the draft need "Live". Check your roles before updating, see [UPGRADE.md](UPGRADE.md).
+
 ## 🎣 Usage
 
 ### Create your first archive entry
@@ -102,6 +106,12 @@ php bin/console doctrine:schema:update --force
 4. Fill in the details (title, text, images, documents)
 5. Configure author settings (optional)
 6. Publish your archive entry
+
+Only published archives are delivered on the website. An archive that was never published answers
+with 404 under its URL (like pages and articles), the admin preview shows the draft.
+
+In the **Settings** tab, "Display on the website" switches the publication date and the author of the
+standard template on or off.
 
 ## 🧶 Configuration
 

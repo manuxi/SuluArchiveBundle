@@ -18,14 +18,18 @@ sulu_archive:
         # ... weitere Typen
 ```
 
+Die URL eines Archivs kommt aus der Eigenschaft `url` der Archiv-Vorlage (Formular-XML). Die frühere
+Option `sulu_archive.routing.route_schema` hatte nie eine Wirkung; sie ist seit 1.5.7 veraltet und kann
+aus der Konfiguration entfernt werden.
+
 ## Archiv-Eintrag Optionen
 
 Jeder Archiv-Eintrag unterstützt folgende Optionen:
 
 ### Grundeinstellungen
 - **Typ** - Auswahl aus konfigurierten Archiv-Typen
-- **Autor anzeigen** - Autorname im Frontend anzeigen
-- **Datum anzeigen** - Veröffentlichungsdatum im Frontend anzeigen
+- **Autor anzeigen** - Autorname im Frontend anzeigen (Reiter „Einstellungen“, Abschnitt „Anzeige auf der Website“)
+- **Datum anzeigen** - Veröffentlichungsdatum im Frontend anzeigen (Reiter „Einstellungen“, Abschnitt „Anzeige auf der Website“)
 
 ### Inhaltsfelder
 - **Titel** - Haupttitel (erforderlich)
