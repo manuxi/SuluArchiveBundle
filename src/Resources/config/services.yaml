@@ -122,8 +122,13 @@ services:
     sulu_archive.preview_object_provider:
         class: Manuxi\SuluArchiveBundle\Preview\ArchiveObjectProvider
         arguments:
-            - '@Manuxi\SuluArchiveBundle\Repository\ArchiveRepository'
+            - '@sulu_admin.metadata_provider_registry'
+            - '@doctrine.orm.entity_manager'
             - '@sulu_content.content_aggregator'
+            - '@sulu_content.content_data_mapper'
+            - 'Manuxi\SuluArchiveBundle\Entity\Archive'
+            - !php/const Manuxi\SuluArchiveBundle\Entity\Archive::SECURITY_CONTEXT
+            - '@sulu_content.content_normalizer'
         tags:
             - { name: sulu.context, context: admin }
             - { name: sulu_preview.object_provider, provider-key: archives }
