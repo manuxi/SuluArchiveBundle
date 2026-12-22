@@ -3,7 +3,7 @@
 All notable changes to this bundle are documented in this file, starting with 1.5.7.
 Older releases are listed on the [GitHub tags page](https://github.com/manuxi/SuluArchiveBundle/tags).
 
-## Unreleased
+## 1.5.7 (2026-12-22)
 
 > **Check your roles before updating.** The admin API of the archives checks permissions again.
 > Roles without the "Archives" permission get **403** after the update (also in the archive selection
