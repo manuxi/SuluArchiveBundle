@@ -9,6 +9,10 @@
     ],
     "homepage": "https://github.com/manuxi/SuluArchiveBundle",
     "license": "MIT",
+    "support": {
+        "issues": "https://github.com/manuxi/SuluArchiveBundle/issues",
+        "source": "https://github.com/manuxi/SuluArchiveBundle"
+    },
     "authors": [
         {
             "name": "Manuel Bertrams",
@@ -49,6 +53,11 @@
             "@phpunit"
         ],
         "phpunit": "vendor/bin/phpunit"
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-3.x": "1.5.x-dev"
+        }
     },
     "config": {
         "allow-plugins": {
