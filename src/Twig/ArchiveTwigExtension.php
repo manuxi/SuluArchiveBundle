@@ -11,6 +11,7 @@ use Manuxi\SuluArchiveBundle\Repository\ArchiveRepository;
 use Sulu\Component\Webspace\Analyzer\RequestAnalyzerInterface;
 use Sulu\Content\Application\ContentAggregator\ContentAggregatorInterface;
 use Sulu\Content\Application\ContentResolver\ContentResolverInterface;
+use Sulu\Content\Domain\Exception\ContentNotFoundException;
 use Sulu\Content\Domain\Model\DimensionContentInterface;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
@@ -72,17 +73,8 @@ class ArchiveTwigExtension extends AbstractExtension
             return null;
         }
 
-        /** @var ArchiveDimensionContent $dimensionContent */
-        $dimensionContent = $this->contentAggregator->aggregate(
-            $archive,
-            [
-                'locale' => $locale,
-                'stage' => DimensionContentInterface::STAGE_LIVE,
-                'version' => DimensionContentInterface::CURRENT_VERSION,
-            ]
-        );
-
-        if (!$dimensionContent->getTitle()) {
+        $dimensionContent = $this->loadLiveContent($archive, $locale);
+        if (null === $dimensionContent) {
             return null;
         }
 
@@ -115,10 +107,32 @@ class ArchiveTwigExtension extends AbstractExtension
         $filters['stage'] = DimensionContentInterface::STAGE_LIVE;
         $filters['limit'] = $limit;
 
-        $archives = $this->getArchiveRepository()->findByFilters($filters);
+        $archives = $this->getArchiveRepository()->findByFilters(
+            $filters,
+            [],
+            [ArchiveRepository::GROUP_SELECT_ARCHIVE_WEBSITE => true]
+        );
         $result = [];
 
         foreach ($archives as $archive) {
+            $dimensionContent = $this->loadLiveContent($archive, $locale);
+            if (null === $dimensionContent) {
+                continue;
+            }
+
+            $result[] = $this->contentResolver->resolve($dimensionContent, $properties);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Published content of the archive, or null if it was never published in
+     * this locale, was unpublished or has no title.
+     */
+    private function loadLiveContent(Archive $archive, string $locale): ?ArchiveDimensionContent
+    {
+        try {
             /** @var ArchiveDimensionContent $dimensionContent */
             $dimensionContent = $this->contentAggregator->aggregate(
                 $archive,
@@ -128,14 +142,14 @@ class ArchiveTwigExtension extends AbstractExtension
                     'version' => DimensionContentInterface::CURRENT_VERSION,
                 ]
             );
-
-            if (!$dimensionContent->getTitle()) {
-                continue;
-            }
-
-            $result[] = $this->contentResolver->resolve($dimensionContent, $properties);
+        } catch (ContentNotFoundException) {
+            return null;
         }
 
-        return $result;
+        if (!$dimensionContent->getTitle()) {
+            return null;
+        }
+
+        return $dimensionContent;
     }
 }

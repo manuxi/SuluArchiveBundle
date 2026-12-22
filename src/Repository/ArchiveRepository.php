@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Manuxi\SuluArchiveBundle\Repository;
 
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 use Manuxi\SuluArchiveBundle\Entity\Archive;
@@ -109,11 +110,76 @@ class ArchiveRepository extends ServiceEntityRepository
     public function findByFilters(array $filters = [], array $sortBys = [], array $selects = []): array
     {
         $filters = $this->normalizeFindByFilters($filters);
+
+        if (isset($filters['limit']) || isset($filters['offset'])) {
+            return $this->findLimitedByFilters($filters, $sortBys, $selects);
+        }
+
         $selects = $this->normalizeSelects($selects);
 
         $queryBuilder = $this->buildQueryBuilder($filters, $sortBys, $selects);
 
         return $queryBuilder->getQuery()->getResult();
+    }
+
+    /**
+     * Limit and offset count archives, not joined dimension content rows: the
+     * matching uuids are paginated first, then the archives are loaded with
+     * all dimension contents the content aggregator needs. Only archives with
+     * content in the requested locale and stage are returned.
+     *
+     * @param array<string, mixed> $filters
+     * @param array<string, string> $sortBys
+     * @param array<string, mixed> $selects
+     *
+     * @return Archive[]
+     */
+    private function findLimitedByFilters(array $filters, array $sortBys, array $selects): array
+    {
+        $locale = $filters['locale'] ?? null;
+
+        $uuidQueryBuilder = $this->createQueryBuilder('archive')
+            ->select('archive.uuid')
+            ->innerJoin(
+                'archive.dimensionContents',
+                'dimensionContent',
+                Join::WITH,
+                'dimensionContent.stage = :stage AND dimensionContent.version = :version AND '
+                . (null !== $locale ? 'dimensionContent.locale = :locale' : 'dimensionContent.locale IS NULL')
+            )
+            ->setParameter('stage', $filters['stage'])
+            ->setParameter('version', DimensionContentInterface::CURRENT_VERSION);
+
+        if (null !== $locale) {
+            $uuidQueryBuilder->setParameter('locale', $locale);
+        }
+
+        $this->applyFilters($uuidQueryBuilder, $filters);
+        $this->applySortBys($uuidQueryBuilder, $sortBys);
+        $uuidQueryBuilder->addOrderBy('archive.uuid', 'ASC');
+        $this->applyPagination($uuidQueryBuilder, $filters);
+
+        $uuids = \array_column($uuidQueryBuilder->getQuery()->getScalarResult(), 'uuid');
+        if ([] === $uuids) {
+            return [];
+        }
+
+        $queryBuilder = $this->buildQueryBuilder(
+            ['uuids' => $uuids, 'locale' => $locale, 'stage' => $filters['stage']],
+            [],
+            $this->normalizeSelects($selects)
+        );
+
+        /** @var Archive[] $archives */
+        $archives = $queryBuilder->getQuery()->getResult();
+
+        $positions = \array_flip($uuids);
+        \usort(
+            $archives,
+            static fn (Archive $a, Archive $b): int => $positions[$a->getUuid()] <=> $positions[$b->getUuid()]
+        );
+
+        return $archives;
     }
 
     /**

@@ -104,20 +104,14 @@ class ArchiveRouteDefaultsProvider implements RouteDefaultsProviderInterface
         }
 
         try {
+            // Only published content is delivered; a never published archive
+            // answers with 404 like Sulu's pages and articles.
             return $this->contentAggregator->aggregate(
                 $entity,
                 ['locale' => $locale, 'stage' => DimensionContentInterface::STAGE_LIVE, 'version' => 0]
             );
         } catch (ContentNotFoundException) {
-            // If no live content exists, try to load draft content
-            try {
-                return $this->contentAggregator->aggregate(
-                    $entity,
-                    ['locale' => $locale, 'stage' => DimensionContentInterface::STAGE_DRAFT, 'version' => 0]
-                );
-            } catch (ContentNotFoundException) {
-                return null;
-            }
+            return null;
         }
     }
 
