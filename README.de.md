@@ -114,6 +114,17 @@ seiner URL mit 404 (wie Seiten und Artikel), die Vorschau im Admin zeigt den Ent
 Im Reiter **Einstellungen** schaltet „Anzeige auf der Website“ Veröffentlichungsdatum und Autor in der
 Standardvorlage ein oder aus.
 
+### Suche
+
+Speichern und Veröffentlichen aktualisieren die Suche im Admin und auf der Website. Um den Suchindex
+neu aufzubauen, etwa auf einem neuen Server:
+
+```bash
+bin/console cmsig:seal:reindex --drop
+```
+
+Der Admin-Index enthält jedes Archiv mit Entwurf, der Website-Index nur die veröffentlichten Sprachen.
+
 ## 🧶 Konfiguration
 
 Die Konfiguration findest Du hier: [Einstellungen](docs/settings.de.md)

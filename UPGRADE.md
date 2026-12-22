@@ -1,5 +1,23 @@
 # Upgrade
 
+## 1.5.7 to 1.5.8
+
+### Rebuild the search index once
+
+Since 1.5.4 `cmsig:seal:reindex` left out the archives: they only reached the search when they were
+saved or published. 1.5.8 registers both search providers again. After updating, rebuild the index
+once:
+
+```bash
+bin/console cmsig:seal:reindex --drop
+```
+
+`--drop` also removes old admin documents with the id `archive-<id>-<locale>-draft`, written by a
+reindex before 1.5.4. They appeared as duplicate hits and stayed after deleting the archive.
+
+Archives without content in a locale are skipped: never published ones in the website index, and
+archives without title or without any content rows (for example incomplete migrated data) in both.
+
 ## 1.5.6 to 1.5.7
 
 ### Permissions are checked in the admin API

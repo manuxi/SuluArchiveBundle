@@ -113,6 +113,17 @@ with 404 under its URL (like pages and articles), the admin preview shows the dr
 In the **Settings** tab, "Display on the website" switches the publication date and the author of the
 standard template on or off.
 
+### Search
+
+Saving and publishing an archive updates the admin and the website search. To rebuild the search
+index, for example on a new server, run:
+
+```bash
+bin/console cmsig:seal:reindex --drop
+```
+
+The admin index contains every archive with a draft, the website index only the published locales.
+
 ## 🧶 Configuration
 
 Configuration documentation: [Settings](docs/settings.en.md)
