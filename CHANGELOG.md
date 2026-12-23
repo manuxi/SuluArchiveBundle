@@ -3,6 +3,40 @@
 All notable changes to this bundle are documented in this file, starting with 1.5.7.
 Older releases are listed on the [GitHub tags page](https://github.com/manuxi/SuluArchiveBundle/tags).
 
+## 1.5.9 (2026-12-24)
+
+> **Rebuild the website search index after updating:**
+> `bin/console cmsig:seal:reindex --index=website`. Published archives then appear in the website
+> search of their main webspace. See [UPGRADE.md](UPGRADE.md).
+
+### Security
+
+- Copying an archive into another locale (`POST /admin/api/archives/{id}?action=copy_locale&src=…&dest=…`) needs
+  the permission "edit" in every target locale, as in the Sulu 2 version, and "view" in the source locale (an
+  additional check, like `TemplateGroupPermissionChecker::checkSource` in Sulu 3.1). Before, only the locale of the
+  request was checked, so a role with edit rights in one locale could overwrite the content of a locale it may not
+  edit.
+
+### Fixed
+
+- `copy_locale`: as in the Sulu 2 version, `dest` is required and may list several locales, comma separated; every
+  target locale gets its own copy. Before, a list such as `en,fr` was stored as one locale "en,fr", and a missing
+  `dest` copied into an empty locale; now it gives 400 (Sulu's `MissingParameterException`). Without `src` the locale
+  of the request is the source, as in the Sulu 2 version and as Sulu 3.1 does for pages and articles; if `locale` is
+  empty as well, the answer is 400. The response contains the archive in the locale of the request.
+- `copy_locale` no longer fails with 500 "Expected a route value for the mandatory property url" when the source
+  locale has no URL. As in Sulu's own copy of a page or article locale the URL is copied; an empty URL, or one that
+  cannot be resolved (e.g. a page tree route without parent page), is left out, as in Sulu's copy of a whole page.
+  The target locale then keeps its own URL, a new locale is a draft that needs a URL before it can be published.
+- `copy_locale` keeps the webspace of the target locale (`mainWebspace`) instead of taking over the webspace of the
+  source locale, which may not have the target locale; as in Sulu's copy of an article locale. A new locale gets
+  Sulu's default webspace.
+- Restoring a version (`action=restore`) no longer fails with 500. Versions are stored without URL, so the URL is
+  left out and the locale keeps its current one, as when Sulu restores an article version.
+- Website search: published archives are found. Their documents had no webspaces, and the website search of Sulu
+  only returns documents of the current webspace. As Sulu's articles, an archive belongs to its main webspace
+  (Settings tab) now; old data without main webspace belongs to every webspace that has its locale.
+
 ## 1.5.8 (2026-12-22)
 
 > **Rebuild the search index after updating:** `bin/console cmsig:seal:reindex --drop`.
