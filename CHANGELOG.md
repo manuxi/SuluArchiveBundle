@@ -3,6 +3,21 @@
 All notable changes to this bundle are documented in this file, starting with 1.5.7.
 Older releases are listed on the [GitHub tags page](https://github.com/manuxi/SuluArchiveBundle/tags).
 
+## 1.5.8 (2026-12-22)
+
+> **Rebuild the search index after updating:** `bin/console cmsig:seal:reindex --drop`.
+> See [UPGRADE.md](UPGRADE.md).
+
+### Fixed
+
+- `cmsig:seal:reindex` includes the archives again (admin and website index); the providers were no
+  longer registered since 1.5.4.
+- The reindex no longer aborts at a never published archive or at incomplete data (no content rows,
+  no title, locale without translation); such archives are skipped.
+- Admin search: reindex and saving use the same document id, no more duplicate hits and no hits for
+  deleted archives after a reindex.
+- Partial reindex with `--identifiers` only reindexes the given archive documents.
+
 ## 1.5.7 (2026-12-22)
 
 > **Check your roles before updating.** The admin API of the archives checks permissions again.

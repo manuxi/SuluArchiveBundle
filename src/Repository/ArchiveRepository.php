@@ -39,6 +39,9 @@ class ArchiveRepository extends ServiceEntityRepository
         parent::__construct($registry, Archive::class);
     }
 
+    /**
+     * @return Archive[]
+     */
     public function findAll(): array
     {
         $queryBuilder = $this->createQueryBuilder('archive')

@@ -122,7 +122,7 @@ abstract class SqliteArchiveTestCase extends TestCase
         $this->entityManager->clear();
     }
 
-    private function addRow(Archive $archive, string $stage, ?string $locale, ?string $title, int $version = 0): ArchiveDimensionContent
+    protected function addRow(Archive $archive, string $stage, ?string $locale, ?string $title, int $version = 0): ArchiveDimensionContent
     {
         $row = new ArchiveDimensionContent($archive);
         $row->setStage($stage);

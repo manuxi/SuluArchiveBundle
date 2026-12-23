@@ -1,14 +1,20 @@
 <?php
+
 declare(strict_types=1);
+
 namespace Manuxi\SuluArchiveBundle\Search;
+
 use CmsIg\Seal\Reindex\ReindexConfig;
 use CmsIg\Seal\Reindex\ReindexProviderInterface;
-use Manuxi\SuluArchiveBundle\Entity\Archive;
-use Manuxi\SuluArchiveBundle\Entity\ArchiveDimensionContent;
 use Manuxi\SuluArchiveBundle\Repository\ArchiveRepository;
 use Sulu\Component\Webspace\Manager\WebspaceManagerInterface;
 use Sulu\Content\Application\ContentAggregator\ContentAggregatorInterface;
 use Sulu\Content\Domain\Model\DimensionContentInterface;
+
+/**
+ * Provides the website search documents (live content) of all archives for `cmsig:seal:reindex`.
+ * Never published, unpublished and untranslated archives are skipped.
+ */
 class ArchiveWebsiteSearchProvider implements ReindexProviderInterface
 {
     public function __construct(
@@ -17,37 +23,48 @@ class ArchiveWebsiteSearchProvider implements ReindexProviderInterface
         private readonly ContentAggregatorInterface $contentAggregator,
     ) {
     }
+
     public static function getIndex(): string
     {
-        return 'website';
+        return ArchiveSearchDocument::INDEX_WEBSITE;
     }
+
     public function total(): ?int
     {
-        return $this->archiveRepository->countAll();
+        // One document per archive and locale, the number of locales per archive is not known upfront.
+        return null;
     }
+
     public function provide(ReindexConfig $reindexConfig): \Generator
     {
+        $identifiers = $reindexConfig->getIdentifiers();
         $locales = $this->getLocales();
-        foreach ($locales as $locale) {
-            $archives = $this->archiveRepository->findAll();
-            foreach ($archives as $archive) {
-                /** @var ArchiveDimensionContent $dimensionContent */
-                $dimensionContent = $this->contentAggregator->aggregate(
-                    $archive,
-                    [
-                        'locale' => $locale,
-                        'stage' => DimensionContentInterface::STAGE_LIVE,
-                        'version' => DimensionContentInterface::CURRENT_VERSION,
-                    ]
-                );
-                // Skip if no content for this locale
-                if (!$dimensionContent->getTitle()) {
+
+        foreach ($this->archiveRepository->findAll() as $archive) {
+            foreach ($locales as $locale) {
+                $documentId = ArchiveSearchDocument::getId($archive->getId(), $locale);
+                if ([] !== $identifiers && !\in_array($documentId, $identifiers, true)) {
                     continue;
                 }
-                yield $this->createDocument($archive, $dimensionContent, $locale);
+
+                $dimensionContent = ArchiveSearchDocument::loadContent(
+                    $this->contentAggregator,
+                    $archive,
+                    $locale,
+                    DimensionContentInterface::STAGE_LIVE,
+                );
+                if (null === $dimensionContent) {
+                    continue;
+                }
+
+                yield ArchiveSearchDocument::createWebsiteDocument($archive, $dimensionContent, $locale);
             }
         }
     }
+
+    /**
+     * @return string[]
+     */
     private function getLocales(): array
     {
         $locales = [];
@@ -56,27 +73,7 @@ class ArchiveWebsiteSearchProvider implements ReindexProviderInterface
                 $locales[$localization->getLocale()] = true;
             }
         }
-        return array_keys($locales);
-    }
-    private function createDocument(Archive $archive, ArchiveDimensionContent $dimensionContent, string $locale): array
-    {
-        $content = array_filter([
-            $dimensionContent->getSubtitle(),
-            $dimensionContent->getSummary(),
-            $dimensionContent->getText(),
-            $dimensionContent->getFooter(),
-        ]);
-        return [
-            'id' => 'archive-' . $archive->getId() . '-' . $locale,
-            'resourceKey' => Archive::RESOURCE_KEY,
-            'resourceId' => (string) $archive->getId(),
-            'locale' => $locale,
-            'webspaces' => [],
-            'title' => $dimensionContent->getTitle() ?? '',
-            'url' => $dimensionContent->getRoute()?->getSlug() ?? '',
-            'content' => array_values($content),
-            'mediaId' => $dimensionContent->getImage()?->getId(),
-            'type' => $dimensionContent->getType(),
-        ];
+
+        return \array_keys($locales);
     }
 }
