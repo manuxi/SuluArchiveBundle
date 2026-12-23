@@ -163,7 +163,7 @@ class ArchiveSearchListener implements EventSubscriberInterface
     {
         $this->engine->saveDocument(
             ArchiveSearchDocument::INDEX_WEBSITE,
-            ArchiveSearchDocument::createWebsiteDocument($archive, $dimensionContent, $locale)
+            ArchiveSearchDocument::createWebsiteDocument($archive, $dimensionContent, $locale, $this->webspaceManager)
         );
     }
 

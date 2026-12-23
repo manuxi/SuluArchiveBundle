@@ -6,6 +6,7 @@ namespace Manuxi\SuluArchiveBundle\Search;
 
 use Manuxi\SuluArchiveBundle\Entity\Archive;
 use Manuxi\SuluArchiveBundle\Entity\ArchiveDimensionContent;
+use Sulu\Component\Webspace\Manager\WebspaceManagerInterface;
 use Sulu\Content\Application\ContentAggregator\ContentAggregatorInterface;
 use Sulu\Content\Domain\Exception\ContentNotFoundException;
 use Sulu\Content\Domain\Model\DimensionContentInterface;
@@ -85,19 +86,54 @@ final class ArchiveSearchDocument
     /**
      * @return array<string, mixed>
      */
-    public static function createWebsiteDocument(Archive $archive, ArchiveDimensionContent $dimensionContent, string $locale): array
-    {
+    public static function createWebsiteDocument(
+        Archive $archive,
+        ArchiveDimensionContent $dimensionContent,
+        string $locale,
+        WebspaceManagerInterface $webspaceManager,
+    ): array {
         return [
             'id' => self::getId($archive->getId(), $locale),
             'resourceKey' => Archive::RESOURCE_KEY,
             'resourceId' => $archive->getId(),
             'locale' => $locale,
-            'webspaces' => [],
+            'webspaces' => self::getWebspaceKeys($dimensionContent, $webspaceManager, $locale),
             'title' => $dimensionContent->getTitle() ?? '',
             'url' => $dimensionContent->getRoute()?->getSlug() ?? '',
             'content' => self::getContent($dimensionContent),
             'mediaId' => $dimensionContent->getImage()?->getId(),
         ];
+    }
+
+    /**
+     * The website search of Sulu only returns documents of the current webspace. As for Sulu's articles that is the
+     * main webspace of the content (archives have no additional webspaces). Old data without main webspace belongs
+     * to every webspace that has the locale.
+     *
+     * @return string[]
+     */
+    private static function getWebspaceKeys(
+        ArchiveDimensionContent $dimensionContent,
+        WebspaceManagerInterface $webspaceManager,
+        string $locale,
+    ): array {
+        $mainWebspace = $dimensionContent->getMainWebspace();
+        if ($mainWebspace) {
+            return [$mainWebspace];
+        }
+
+        $keys = [];
+        foreach ($webspaceManager->getWebspaceCollection() as $webspace) {
+            foreach ($webspace->getAllLocalizations() as $localization) {
+                if ($localization->getLocale() === $locale) {
+                    $keys[] = $webspace->getKey();
+
+                    break;
+                }
+            }
+        }
+
+        return $keys;
     }
 
     /**

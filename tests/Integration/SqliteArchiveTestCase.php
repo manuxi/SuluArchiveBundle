@@ -8,6 +8,7 @@ use Doctrine\DBAL\DriverManager;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Mapping\Driver\SimplifiedXmlDriver;
+use Doctrine\ORM\Mapping\UnderscoreNamingStrategy;
 use Doctrine\ORM\ORMSetup;
 use Doctrine\ORM\Tools\SchemaTool;
 use Doctrine\Persistence\ManagerRegistry;
@@ -20,17 +21,20 @@ use Sulu\Content\Application\ContentAggregator\ContentAggregator;
 use Sulu\Content\Application\ContentAggregator\ContentAggregatorInterface;
 use Sulu\Content\Application\ContentMerger\ContentMerger;
 use Sulu\Content\Application\ContentMerger\Merger\MergerInterface;
+use Sulu\Content\Application\ContentMerger\Merger\WebspaceMerger;
 use Sulu\Content\Application\ContentMerger\Merger\WorkflowMerger;
 use Sulu\Content\Domain\Model\DimensionContentInterface;
 use Sulu\Content\Domain\Model\WorkflowInterface;
 use Sulu\Content\Infrastructure\Doctrine\DimensionContentQueryEnhancer;
+use Sulu\Route\Domain\Model\Route;
 use Symfony\Component\PropertyAccess\PropertyAccess;
 
 /**
  * Runs the real archive mapping and repository on an in-memory SQLite database.
  *
- * Associations to other Sulu entities (users, media, contacts, tags, categories,
- * routes) are stripped from the mapping, they play no role in these tests.
+ * Associations to other Sulu entities (users, media, contacts, tags, categories)
+ * are stripped from the mapping, they play no role in these tests. Routes are
+ * mapped, with the naming strategy of Sulu as its route listener expects it.
  */
 abstract class SqliteArchiveTestCase extends TestCase
 {
@@ -50,9 +54,13 @@ abstract class SqliteArchiveTestCase extends TestCase
 
         $config = ORMSetup::createConfiguration(true);
         $config->setMetadataDriverImpl(new SimplifiedXmlDriver(
-            [self::getMappingDirectory() => 'Manuxi\\SuluArchiveBundle\\Entity'],
+            [
+                self::getMappingDirectory() => 'Manuxi\\SuluArchiveBundle\\Entity',
+                \dirname((string) (new \ReflectionClass(Route::class))->getFileName(), 4) . '/config/doctrine/Route' => 'Sulu\\Route\\Domain\\Model',
+            ],
             '.orm.xml'
         ));
+        $config->setNamingStrategy(new UnderscoreNamingStrategy(\CASE_LOWER, true));
         if (\method_exists($config, 'enableNativeLazyObjects') && \PHP_VERSION_ID >= 80400) {
             $config->enableNativeLazyObjects(true);
         }
@@ -64,6 +72,7 @@ abstract class SqliteArchiveTestCase extends TestCase
         $schemaTool->createSchema([
             $this->entityManager->getClassMetadata(Archive::class),
             $this->entityManager->getClassMetadata(ArchiveDimensionContent::class),
+            $this->entityManager->getClassMetadata(Route::class),
         ]);
 
         $registry = $this->createStub(ManagerRegistry::class);
@@ -71,7 +80,7 @@ abstract class SqliteArchiveTestCase extends TestCase
         $this->archiveRepository = new ArchiveRepository($registry, new DimensionContentQueryEnhancer());
 
         $this->contentAggregator = new ContentAggregator(new ContentMerger(
-            [new WorkflowMerger(), new ArchiveUnlocalizedFieldsMerger(), self::createTitleMerger()],
+            [new WorkflowMerger(), new WebspaceMerger(), new ArchiveUnlocalizedFieldsMerger(), self::createTitleMerger()],
             PropertyAccess::createPropertyAccessor()
         ));
     }
@@ -163,7 +172,7 @@ abstract class SqliteArchiveTestCase extends TestCase
             return self::$mappingDirectory;
         }
 
-        $directory = \sys_get_temp_dir() . '/sulu-archive-bundle-test-mapping-' . \md5(__DIR__);
+        $directory = \sys_get_temp_dir() . '/sulu-archive-bundle-test-mapping-routes-' . \md5(__DIR__);
         if (!\is_dir($directory)) {
             \mkdir($directory, 0777, true);
         }
@@ -175,7 +184,8 @@ abstract class SqliteArchiveTestCase extends TestCase
             $xPath->registerNamespace('d', 'http://doctrine-project.org/schemas/orm/doctrine-mapping');
 
             foreach ($xPath->query('//d:many-to-one|//d:many-to-many') ?: [] as $node) {
-                if (\str_starts_with((string) $node->getAttribute('target-entity'), 'Sulu\\')) {
+                $target = (string) $node->getAttribute('target-entity');
+                if (\str_starts_with($target, 'Sulu\\') && Route::class !== $target) {
                     $node->parentNode?->removeChild($node);
                 }
             }
