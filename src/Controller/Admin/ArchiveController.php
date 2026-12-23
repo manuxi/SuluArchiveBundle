@@ -19,6 +19,7 @@ use Manuxi\SuluArchiveBundle\Repository\ArchiveRepository;
 use Sulu\Bundle\ActivityBundle\Application\Collector\DomainEventCollectorInterface;
 use Sulu\Bundle\TrashBundle\Application\TrashManager\TrashManagerInterface;
 use Sulu\Component\Rest\AbstractRestController;
+use Sulu\Component\Rest\Exception\MissingParameterException;
 use Sulu\Component\Rest\Exception\RestException;
 use Sulu\Component\Rest\ListBuilder\Doctrine\DoctrineListBuilder;
 use Sulu\Component\Rest\ListBuilder\Doctrine\DoctrineListBuilderFactoryInterface;
@@ -277,20 +278,41 @@ class ArchiveController extends AbstractRestController implements SecuredControl
 
         switch ($action) {
             case 'copy_locale':
-                $dimensionContent = $this->contentManager->copy(
-                    $archive,
-                    [
-                        'stage' => DimensionContentInterface::STAGE_DRAFT,
-                        'locale' => $request->query->get('src'),
-                    ],
-                    $archive,
-                    [
-                        'stage' => DimensionContentInterface::STAGE_DRAFT,
-                        'locale' => $request->query->get('dest'),
-                    ]
+                // as in the Sulu 2 version: dest may list several locales, comma separated
+                $srcLocale = $this->getSrcLocale($request);
+                $destLocales = $this->getDestLocales($request);
+
+                // the security listener only checks the locale of the request
+                $this->securityChecker->checkPermission(
+                    new SecurityCondition($this->getSecurityContext(), $srcLocale),
+                    PermissionTypes::VIEW,
                 );
+                foreach ($destLocales as $destLocale) {
+                    $this->securityChecker->checkPermission(
+                        new SecurityCondition($this->getSecurityContext(), $destLocale),
+                        PermissionTypes::EDIT,
+                    );
+                }
+
+                $copyOptions = $this->getCopyLocaleOptions($archive, $srcLocale);
+                foreach ($destLocales as $destLocale) {
+                    $this->contentManager->copy(
+                        $archive,
+                        [
+                            'stage' => DimensionContentInterface::STAGE_DRAFT,
+                            'locale' => $srcLocale,
+                        ],
+                        $archive,
+                        [
+                            'stage' => DimensionContentInterface::STAGE_DRAFT,
+                            'locale' => $destLocale,
+                        ],
+                        $copyOptions
+                    );
+                }
 
                 $this->entityManager->flush();
+                $dimensionContent = $this->contentManager->resolve($archive, $dimensionAttributes);
 
                 return $this->handleView($this->view($this->normalize($archive, $dimensionContent)));
 
@@ -349,7 +371,9 @@ class ArchiveController extends AbstractRestController implements SecuredControl
                     [
                         'stage' => DimensionContentInterface::STAGE_DRAFT,
                         'locale' => $dimensionAttributes['locale'],
-                    ]
+                    ],
+                    // versions are stored without url, the locale keeps its own (as Sulu restores articles)
+                    ['ignoredAttributes' => ['url']]
                 );
 
                 $payload = $request->query->all();
@@ -423,6 +447,72 @@ class ArchiveController extends AbstractRestController implements SecuredControl
             new SecurityCondition(Archive::SECURITY_CONTEXT, $this->getLocale($request)),
             PermissionTypes::LIVE
         );
+    }
+
+    /**
+     * Without src the locale of the request is the source, as Sulu 3.1 does for pages and articles. Read from the
+     * query like Sulu's RequestParametersTrait, but without the Request::get() deprecated in Symfony 7.4.
+     */
+    private function getSrcLocale(Request $request): string
+    {
+        $srcLocale = \trim($request->query->getString('src'));
+        if ('' !== $srcLocale) {
+            return $srcLocale;
+        }
+
+        $locale = \trim((string) $this->getLocale($request));
+        if ('' === $locale) {
+            throw new MissingParameterException(static::class, 'locale');
+        }
+
+        return $locale;
+    }
+
+    /**
+     * @return string[]
+     */
+    private function getDestLocales(Request $request): array
+    {
+        $destLocales = [];
+        foreach (\explode(',', $request->query->getString('dest')) as $destLocale) {
+            $destLocale = \trim($destLocale);
+            if ('' !== $destLocale) {
+                $destLocales[$destLocale] = $destLocale;
+            }
+        }
+
+        if ([] === $destLocales) {
+            throw new MissingParameterException(static::class, 'dest');
+        }
+
+        return \array_values($destLocales);
+    }
+
+    /**
+     * The webspaces stay with the target, as in Sulu's copy of an article: the webspace of the source may not have
+     * the target locale.
+     *
+     * Sulu copies the url with the locale (CopyLocalePageMessageHandler, CopyLocaleArticleMessageHandler). A source
+     * without a url that can be copied (empty, or not resolvable) would fail the mandatory route field with
+     * "Expected a route value". Then the url is left out as in Sulu's CopyPageMessageHandler: the target locale keeps
+     * its own route, a new locale gets a draft without url.
+     *
+     * @return array{ignoredAttributes: string[]}
+     */
+    private function getCopyLocaleOptions(Archive $archive, string $srcLocale): array
+    {
+        $source = $this->contentManager->resolve($archive, [
+            'stage' => DimensionContentInterface::STAGE_DRAFT,
+            'locale' => $srcLocale,
+        ]);
+        $url = $this->contentManager->normalize($source)['url'] ?? null;
+
+        $ignoredAttributes = ['mainWebspace', 'additionalWebspaces'];
+        if (null === $url || '' === $url) {
+            $ignoredAttributes[] = 'url';
+        }
+
+        return ['ignoredAttributes' => $ignoredAttributes];
     }
 
     protected function getDimensionAttributes(Request $request): array
