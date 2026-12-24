@@ -123,6 +123,8 @@ bin/console cmsig:seal:reindex --drop
 ```
 
 The admin index contains every archive with a draft, the website index only the published locales.
+The website search finds an archive in its main webspace (Settings tab). Archives without a main webspace (old data)
+are found in every webspace that has the locale; for them, rebuild the index after adding a webspace or a locale.
 
 ## 🧶 Configuration
 

@@ -57,7 +57,7 @@ class ArchiveWebsiteSearchProvider implements ReindexProviderInterface
                     continue;
                 }
 
-                yield ArchiveSearchDocument::createWebsiteDocument($archive, $dimensionContent, $locale);
+                yield ArchiveSearchDocument::createWebsiteDocument($archive, $dimensionContent, $locale, $this->webspaceManager);
             }
         }
     }

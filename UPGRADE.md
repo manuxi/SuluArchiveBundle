@@ -1,5 +1,37 @@
 # Upgrade
 
+## 1.5.8 to 1.5.9
+
+### Rebuild the website search index once
+
+The documents of the archives in the website index had no webspaces, so the website search of Sulu
+never returned them. After updating, rebuild the website index once:
+
+```bash
+bin/console cmsig:seal:reindex --index=website
+```
+
+Coming from a version before 1.5.8, use `bin/console cmsig:seal:reindex --drop` instead (see below).
+
+Published archives then appear in the website search of their main webspace (Settings tab), as Sulu's articles
+do. Archives without a main webspace (old data) appear in every webspace that has their locale; for them, rebuild the
+index after adding a webspace or a locale to a webspace.
+
+Sulu gives new content the first webspace as main webspace. If the main webspace of an archive does not have one of
+its locales, the archive is not found in that locale: choose a main webspace that has it.
+
+Check that your search template handles hits with the `resourceKey` `archives`.
+
+### Copying a locale
+
+`copy_locale` needs the permission "edit" in every target locale, as in the Sulu 2 version, and, as an additional
+check, "view" in the source locale. Roles without these permissions get 403.
+
+As in the Sulu 2 version, `dest` is required (400 without it) and may list several locales, comma separated
+(`dest=en,fr`); each gets its own copy. Without `src` the locale of the request is the source (400 if that is empty
+too). The webspace of the source locale is not copied. A URL that cannot be copied (empty, or e.g. a page tree route
+without parent page) is left out: set the URL of a new locale before publishing it.
+
 ## 1.5.7 to 1.5.8
 
 ### Rebuild the search index once

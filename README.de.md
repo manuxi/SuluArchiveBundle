@@ -124,6 +124,9 @@ bin/console cmsig:seal:reindex --drop
 ```
 
 Der Admin-Index enthält jedes Archiv mit Entwurf, der Website-Index nur die veröffentlichten Sprachen.
+Die Website-Suche findet ein Archiv in seinem Haupt-Webspace (Tab „Einstellungen“). Archive ohne Haupt-Webspace
+(Altdaten) findet sie in jedem Webspace, der die Sprache hat; für diese nach dem Anlegen eines Webspace oder einer
+Sprache den Index neu aufbauen.
 
 ## 🧶 Konfiguration
 
